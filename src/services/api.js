@@ -71,3 +71,42 @@ export async function deleteSkill(id) {
         method: "DELETE"
     });
 }
+
+// PROJECTS
+export async function fetchProjects() {
+    return apiRequest("/projects");
+}
+
+export async function fetchProjectById(id) {
+    return apiRequest(`/projects/${id}`);
+}
+
+export async function createProject(projectData) {
+    return apiRequest("/projects", {
+        method: "POST",
+        body: JSON.stringify(projectData)
+    });
+}
+
+export async function updateProject(id, projectData) {
+    return apiRequest(`/projects/${id}`, {
+        method: "PUT",
+        body: JSON.stringify(projectData)
+    });
+}
+
+export async function deleteProject(id) {
+    return apiRequest(`/projects/${id}`, { method: "DELETE" });
+}
+
+// PROFILE
+export async function fetchProfile() {
+    return apiRequest("/profile");
+}
+
+export async function updateProfile(profileData) {
+    return apiRequest("/profile", {
+        method: "PUT",
+        body: JSON.stringify(profileData)
+    });
+}

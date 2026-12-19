@@ -1,6 +1,7 @@
-const { getDB } =require("../config/db");
+const { getDB } = require("../config/db");
 
-function usersCollection(){
-    return getDB().collection("users"); // Return the "users" collection from the database
+function usersCollection() {
+  return getDB().collection("users");
 }
+
 module.exports = { usersCollection };

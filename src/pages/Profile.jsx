@@ -1,301 +1,130 @@
+import { useEffect, useState } from "react";
+import { fetchProfile, updateProfile } from "../services/api";
+import "./profile.css";
 
-import { useState } from "react";
-import "./Profile.css";
+const emptyProfile = { name: "", email: "", role: "", location: "", bio: "", goal: "", joined: null };
 
 function Profile() {
+  const [profile, setProfile] = useState(emptyProfile);
+  const [formData, setFormData] = useState(emptyProfile);
   const [isEditing, setIsEditing] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
 
-  const [profile, setProfile] = useState({
-    name: "Ana",
-    role: "Frontend Developer",
-    email: "ana@example.com",
-    location: "Addis Ababa, Ethiopia",
-    bio: "Passionate frontend developer focused on building modern and user-friendly web applications.",
-    goal: "Become a Full-Stack Developer",
-    joined: "September 2026",
-  });
+  useEffect(() => {
+    let active = true;
+    fetchProfile()
+      .then((data) => {
+        if (active) {
+          const normalized = { ...emptyProfile, ...data };
+          setProfile(normalized);
+          setFormData(normalized);
+        }
+      })
+      .catch((err) => { if (active) setError(err.message || "Unable to load profile."); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
 
-  const [formData, setFormData] = useState(profile);
-
-  const skills = [
-    { name: "HTML", level: 90 },
-    { name: "CSS", level: 85 },
-    { name: "JavaScript", level: 70 },
-    { name: "React", level: 70 },
-    { name: "Git", level: 60 },
-  ];
-
-  const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value,
-    });
+  const handleChange = (event) => {
+    setFormData((current) => ({ ...current, [event.target.name]: event.target.value }));
   };
 
-  const handleSave = (e) => {
-    e.preventDefault();
-    setProfile(formData);
-    setIsEditing(false);
+  const handleSave = async (event) => {
+    event.preventDefault();
+    setError("");
+    setMessage("");
+    if (!formData.name.trim()) return setError("Full name is required.");
+    if (formData.name.trim().length > 100) return setError("Name must be 100 characters or fewer.");
+    if (formData.bio.length > 1000) return setError("Bio must be 1000 characters or fewer.");
+    try {
+      setSaving(true);
+      const saved = await updateProfile({
+        name: formData.name.trim(),
+        role: formData.role.trim(),
+        location: formData.location.trim(),
+        bio: formData.bio.trim(),
+        goal: formData.goal.trim(),
+      });
+      const normalized = { ...emptyProfile, ...saved };
+      setProfile(normalized);
+      setFormData(normalized);
+      setIsEditing(false);
+      setMessage("Profile updated successfully.");
+      const storedUser = JSON.parse(localStorage.getItem("user") || "{}");
+      localStorage.setItem("user", JSON.stringify({ ...storedUser, name: normalized.name, email: normalized.email }));
+    } catch (err) {
+      setError(err.message || "Unable to save profile.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleCancel = () => {
     setFormData(profile);
     setIsEditing(false);
+    setError("");
   };
 
+  if (loading) return <main className="profile-page"><p>Loading your profile...</p></main>;
+
   return (
-    <div className="profile-page">
-      {/* Page Header */}
-      <div className="profile-page-header">
-        <div>
-          <h1>My Profile</h1>
-          <p>Manage your personal information and learning journey.</p>
-        </div>
+    <main className="profile-page">
+      <header className="profile-page-header">
+        <div><h1>My Profile</h1><p>Manage your personal information and learning journey.</p></div>
+        {!isEditing && <button className="profile-edit-btn" onClick={() => { setIsEditing(true); setMessage(""); }}>✎ Edit Profile</button>}
+      </header>
 
-        {!isEditing && (
-          <button
-            className="profile-edit-btn"
-            onClick={() => setIsEditing(true)}
-          >
-            ✎ Edit Profile
-          </button>
-        )}
-      </div>
+      {error && <p className="profile-feedback error" role="alert">{error}</p>}
+      {message && <p className="profile-feedback success" role="status">{message}</p>}
 
-      {/* Profile Overview */}
-      <div className="profile-overview">
-        <div className="profile-avatar">
-          {profile.name.charAt(0).toUpperCase()}
-        </div>
+      <section className="profile-overview">
+        <div className="profile-avatar">{profile.name ? profile.name.charAt(0).toUpperCase() : "?"}</div>
+        <div className="profile-overview-info"><h2>{profile.name || "Your name"}</h2><p>{profile.role || "Add your professional role"}</p><span className="profile-status">● Active Learner</span></div>
+        <div className="profile-member"><span>Member Since</span><strong>{profile.joined ? new Date(profile.joined).toLocaleDateString(undefined, { month: "long", year: "numeric" }) : "—"}</strong></div>
+      </section>
 
-        <div className="profile-overview-info">
-          <h2>{profile.name}</h2>
-          <p>{profile.role}</p>
-          <span className="profile-status">
-            ● Active Learner
-          </span>
-        </div>
-
-        <div className="profile-member">
-          <span>Member Since</span>
-          <strong>{profile.joined}</strong>
-        </div>
-      </div>
-
-      {/* Main Content */}
       <div className="profile-content">
-
-        {/* Left Column */}
         <div className="profile-left">
-
-          {/* Personal Information */}
           <section className="profile-card">
-            <div className="profile-card-header">
-              <h3>Personal Information</h3>
-              <span>👤</span>
-            </div>
-
+            <div className="profile-card-header"><h3>Personal Information</h3><span>👤</span></div>
             {isEditing ? (
               <form onSubmit={handleSave} className="profile-form">
-                <div className="profile-form-group">
-                  <label>Full Name</label>
-                  <input
-                    type="text"
-                    name="name"
-                    value={formData.name}
-                    onChange={handleChange}
-                    required
-                  />
-                </div>
-
-                <div className="profile-form-group">
-                  <label>Professional Role</label>
-                  <input
-                    type="text"
-                    name="role"
-                    value={formData.role}
-                    onChange={handleChange}
-                    required
-                  />
-                </div>
-
-                <div className="profile-form-group">
-                  <label>Email Address</label>
-                  <input
-                    type="email"
-                    name="email"
-                    value={formData.email}
-                    onChange={handleChange}
-                    required
-                  />
-                </div>
-
-                <div className="profile-form-group">
-                  <label>Location</label>
-                  <input
-                    type="text"
-                    name="location"
-                    value={formData.location}
-                    onChange={handleChange}
-                  />
-                </div>
-
-                <div className="profile-form-group">
-                  <label>About Me</label>
-                  <textarea
-                    name="bio"
-                    value={formData.bio}
-                    onChange={handleChange}
-                    rows="3"
-                  />
-                </div>
-
-                <div className="profile-form-group">
-                  <label>Career Goal</label>
-                  <input
-                    type="text"
-                    name="goal"
-                    value={formData.goal}
-                    onChange={handleChange}
-                  />
-                </div>
-
-                <div className="profile-form-actions">
-                  <button type="button" onClick={handleCancel}>
-                    Cancel
-                  </button>
-                  <button type="submit" className="save-profile-btn">
-                    Save Changes
-                  </button>
-                </div>
+                <div className="profile-form-group"><label htmlFor="profile-name">Full Name *</label><input id="profile-name" name="name" value={formData.name} onChange={handleChange} maxLength="100" required /></div>
+                <div className="profile-form-group"><label htmlFor="profile-role">Professional Role</label><input id="profile-role" name="role" value={formData.role} onChange={handleChange} maxLength="100" placeholder="e.g. Frontend Developer" /></div>
+                <div className="profile-form-group"><label>Email Address</label><input type="email" value={profile.email} disabled /></div>
+                <div className="profile-form-group"><label htmlFor="profile-location">Location</label><input id="profile-location" name="location" value={formData.location} onChange={handleChange} maxLength="120" /></div>
+                <div className="profile-form-group"><label htmlFor="profile-bio">About Me</label><textarea id="profile-bio" name="bio" value={formData.bio} onChange={handleChange} maxLength="1000" rows="4" /></div>
+                <div className="profile-form-group"><label htmlFor="profile-goal">Career Goal</label><input id="profile-goal" name="goal" value={formData.goal} onChange={handleChange} maxLength="200" /></div>
+                <div className="profile-form-actions"><button type="button" onClick={handleCancel}>Cancel</button><button type="submit" className="save-profile-btn" disabled={saving}>{saving ? "Saving..." : "Save Changes"}</button></div>
               </form>
             ) : (
               <div className="profile-info-list">
-                <div className="profile-info-item">
-                  <span>Email Address</span>
-                  <strong>{profile.email}</strong>
-                </div>
-
-                <div className="profile-info-item">
-                  <span>Location</span>
-                  <strong>{profile.location}</strong>
-                </div>
-
-                <div className="profile-info-item">
-                  <span>About Me</span>
-                  <p>{profile.bio}</p>
-                </div>
+                <div className="profile-info-item"><span>Email Address</span><strong>{profile.email || "—"}</strong></div>
+                <div className="profile-info-item"><span>Location</span><strong>{profile.location || "Not provided"}</strong></div>
+                <div className="profile-info-item"><span>About Me</span><p>{profile.bio || "You haven't added a bio yet."}</p></div>
               </div>
             )}
           </section>
 
-          {/* Career Goals */}
           <section className="profile-card">
-            <div className="profile-card-header">
-              <h3>Learning Goals</h3>
-              <span>🎯</span>
-            </div>
-
-            <div className="profile-goal">
-              <div className="goal-icon">🚀</div>
-              <div>
-                <span>Career Objective</span>
-                <h4>{profile.goal}</h4>
-                <p>Keep learning and improving your skills.</p>
-              </div>
-            </div>
+            <div className="profile-card-header"><h3>Learning Goals</h3><span>🎯</span></div>
+            <div className="profile-goal"><div className="goal-icon">🚀</div><div><span>Career Objective</span><h4>{profile.goal || "Add your career goal"}</h4><p>Keep learning and improving your skills.</p></div></div>
           </section>
         </div>
 
-        {/* Right Column */}
         <div className="profile-right">
-
-          {/* Skills Summary */}
           <section className="profile-card">
-            <div className="profile-card-header">
-              <h3>My Skills</h3>
-              <span>⚡</span>
-            </div>
-
-            <p className="profile-section-description">
-              Your current skill development progress.
-            </p>
-
-            <div className="profile-skills-list">
-              {skills.map((skill) => (
-                <div className="profile-skill" key={skill.name}>
-                  <div className="profile-skill-info">
-                    <strong>{skill.name}</strong>
-                    <span>{skill.level}%</span>
-                  </div>
-
-                  <div className="profile-progress-bg">
-                    <div
-                      className="profile-progress-fill"
-                      style={{ width: `${skill.level}%` }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <a href="/skills" className="profile-view-link">
-              View All Skills →
-            </a>
-          </section>
-
-          {/* Learning Statistics */}
-          <section className="profile-card">
-            <div className="profile-card-header">
-              <h3>Learning Statistics</h3>
-              <span>📊</span>
-            </div>
-
-            <div className="profile-stats-grid">
-              <div className="profile-stat">
-                <h2>72%</h2>
-                <p>Overall Progress</p>
-              </div>
-
-              <div className="profile-stat">
-                <h2>08</h2>
-                <p>Skills Tracked</p>
-              </div>
-
-              <div className="profile-stat">
-                <h2>03</h2>
-                <p>Projects</p>
-              </div>
-
-              <div className="profile-stat">
-                <h2>05</h2>
-                <p>Assessments</p>
-              </div>
-            </div>
-          </section>
-
-          {/* Account Information */}
-          <section className="profile-card">
-            <div className="profile-card-header">
-              <h3>Account Information</h3>
-              <span>⚙️</span>
-            </div>
-
-            <div className="profile-info-item">
-              <span>Account Status</span>
-              <strong className="profile-account-status">
-                Active
-              </strong>
-            </div>
-
-            <div className="profile-info-item">
-              <span>Account Type</span>
-              <strong>Free Account</strong>
-            </div>
+            <div className="profile-card-header"><h3>Account Information</h3><span>⚙️</span></div>
+            <div className="profile-info-item"><span>Account Status</span><strong className="profile-account-status">Active</strong></div>
+            <div className="profile-info-item"><span>Account Email</span><strong>{profile.email || "—"}</strong></div>
+            <div className="profile-info-item"><span>Member Since</span><strong>{profile.joined ? new Date(profile.joined).toLocaleDateString() : "—"}</strong></div>
           </section>
         </div>
       </div>
-    </div>
+    </main>
   );
 }
 

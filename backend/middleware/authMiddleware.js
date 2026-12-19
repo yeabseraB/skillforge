@@ -1,39 +1,47 @@
-
 const jwt = require("jsonwebtoken");
+const config = require("../config/env");
+const AppError = require("../utils/AppError");
+const { User } = require("../models/userModel");
 
-const protect = (req, res, next) => {
-    try {
-        // 1. Get token from request header
-        const authHeader = req.headers.authorization;
+const OBJECT_ID_REGEX = /^[a-f\d]{24}$/i;
 
-        if (!authHeader || !authHeader.startsWith("Bearer ")) {
-            return res.status(401).json({
-                message: "Not authorized. No token provided."
-            });
-        }
+// Protects a route: requires "Authorization: Bearer <token>".
+// On success, req.user is the logged-in user's document, so controllers can
+// keep using req.user.id (string) exactly as before.
+// Express 5 forwards anything thrown here to the central error handler.
+const protect = async (req, res, next) => {
+  // 1. Get token from request header
+  const authHeader = req.headers.authorization;
 
-        // 2. Extract token
-        const token = authHeader.split(" ")[1];
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    throw new AppError("Not authorized. No token provided.", 401);
+  }
 
-        // 3. Verify token
-        const decoded = jwt.verify(
-            token,
-            process.env.JWT_SECRET
-        );
+  // 2. Extract token
+  const token = authHeader.split(" ")[1];
 
-        // 4. Attach user ID to request
-        req.user = {
-            id: decoded.id
-        };
+  // 3. Verify token (signature + expiry). Only HS256 is accepted.
+  let decoded;
+  try {
+    decoded = jwt.verify(token, config.jwtSecret, { algorithms: ["HS256"] });
+  } catch {
+    throw new AppError("Not authorized. Invalid or expired token.", 401);
+  }
 
-        // 5. Continue to controller
-        next();
+  if (typeof decoded.id !== "string" || !OBJECT_ID_REGEX.test(decoded.id)) {
+    throw new AppError("Not authorized. Invalid or expired token.", 401);
+  }
 
-    } catch (error) {
-        return res.status(401).json({
-            message: "Not authorized. Invalid or expired token."
-        });
-    }
+  // 4. Make sure the account still exists (it may have been deleted)
+  const user = await User.findById(decoded.id).select("_id name email");
+
+  if (!user) {
+    throw new AppError("Not authorized. User no longer exists.", 401);
+  }
+
+  // 5. Attach the user to the request and continue to the controller
+  req.user = user;
+  next();
 };
 
 module.exports = { protect };

@@ -23,10 +23,10 @@ const AppLayout = () => {
 
   return (
     <>
-      {!isRegisterPage && <Navbar />}
+      {!isRegisterPage && !isLoginPage && <Navbar />}
 
       <Routes>
-        <Route path="/register" element={<Register />} />
+        <Route path="/register" element={<Register />} />\n        <Route path="/login" element={<Login />} />
 
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/skills" element={<Skills />} />
