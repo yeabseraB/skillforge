@@ -1,6 +1,10 @@
 const dns = require("dns");
 
-dns.setServers(["8.8.8.8", "1.1.1.1"]);
+// Only override DNS if you really need to (some networks block SRV lookups).
+// Set USE_PUBLIC_DNS=true in backend/.env to enable.
+if (process.env.USE_PUBLIC_DNS === "true") {
+  dns.setServers(["8.8.8.8", "1.1.1.1"]);
+}
 const mongoose = require("mongoose");
 
 async function connectDB() {
@@ -12,7 +16,10 @@ async function connectDB() {
     );
   }
 
-  await mongoose.connect(mongoURI);
+  await mongoose.connect(mongoURI, {
+    serverSelectionTimeoutMS: 10000, // fail (and retry) after 10s instead of 30s
+    family: 4, // IPv4 only: avoids slow/failed IPv6 lookups on some Windows networks
+  });
   console.log("You successfully connected to MongoDB!");
 }
 

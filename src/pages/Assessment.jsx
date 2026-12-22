@@ -1,235 +1,287 @@
-import React from "react";
+
+import { useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { fetchAssessment, submitAssessment } from "../services/api";
 import "./Assessment.css";
 
-const questions = [
-  {
-    id: 1,
-    question: "What is React?",
-    options: [
-      "A JavaScript library",
-      "A programming language",
-      "A database",
-      "A CSS framework"
-    ]
-  },
-  {
-    id: 2,
-    question: "Which hook is used to manage state in React?",
-    options: [
-      "useEffect",
-      "useState",
-      "useRef",
-      "useContext"
-    ]
-  },
-  {
-    id: 3,
-    question: "What does JSX stand for?",
-    options: [
-      "JavaScript XML",
-      "Java Syntax Extension",
-      "JavaScript Extra",
-      "JSON XML"
-    ]
-  }
-];
-
-
 function Assessment() {
-    const [currentQuestion, setCurrentQuestion] = React.useState(0);
+  const { skillId } = useParams();
 
-    const [answers, setAnswers] = React.useState({}) ;
+  const [assessment, setAssessment] = useState(null);
+  const [answers, setAnswers] = useState({});
+  const [result, setResult] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+
+  // Load assessment for the selected skill
+  useEffect(() => {
+    let active = true;
+
+    if (!skillId) {
+      setError("Please select a skill before starting an assessment.");
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+    setAssessment(null);
+    setAnswers({});
+    setResult(null);
+
+    fetchAssessment(skillId)
+      .then((data) => {
+        if (active) setAssessment(data);
+      })
+      .catch((err) => {
+        if (active) {
+          setError(err.message || "Could not load assessment.");
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [skillId]);
+
+  // Select an answer
+  const chooseAnswer = (questionId, optionIndex) => {
+    setAnswers((current) => ({
+      ...current,
+      [questionId]: optionIndex,
+    }));
+  };
+
+  // Submit assessment
+  const handleSubmit = async () => {
+    if (!assessment || !skillId) return;
+
+    if (Object.keys(answers).length !== assessment.questions.length) {
+      setError("Please answer every question before submitting.");
+      return;
+    }
+
+    setError("");
+    setSubmitting(true);
+
+    try {
+      const submitted = await submitAssessment(skillId, answers);
+      setResult(submitted);
+    } catch (err) {
+      setError(err.message || "Could not submit assessment.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // Loading state
+  if (loading) {
+    return (
+      <main className="assessment-page">
+        <p role="status">Loading assessment…</p>
+      </main>
+    );
+  }
+
+  // Missing skill ID or loading error
+  if (error && !assessment) {
+    return (
+      <main className="assessment-page">
+        <p className="assessment-error" role="alert">{error}</p>
+        <Link to="/skills">Return to skills</Link>
+      </main>
+    );
+  }
+
+  if (!assessment) return null;
+
+  // Results screen
+  if (result) {
+    return (
+      <main className="assessment-page">
+        <header className="assessment-header">
+          <div>
+            <h1>{assessment.title}</h1>
+            <p>Your assessment result</p>
+          </div>
+        </header>
+
+        <section className="results-section">
+          <div className="results-card">
+            <div className="results-icon">✓</div>
+
+            <h2>Assessment Completed!</h2>
+
+            <p className="results-message">
+              Your answers have been checked and your result has been saved.
+            </p>
+
+            <div className="score-container">
+              <div className="score-circle">
+                <span>{result.score}%</span>
+              </div>
+
+              <div className="score-info">
+                <h3>Your Score</h3>
+                <p>
+                  {result.correctCount} out of {result.totalQuestions} correct
+                </p>
+              </div>
+            </div>
+
+            <div className="assessment-review">
+              {result.answers.map((answer, index) => (
+                <article
+                  className={`assessment-review-item ${
+                    answer.isCorrect ? "correct" : "incorrect"
+                  }`}
+                  key={answer.questionId}
+                >
+                  <h3>{index + 1}. {answer.question}</h3>
+
+                  <p>
+                    Your answer: {answer.options[answer.selectedAnswer]}
+                  </p>
+
+                  {!answer.isCorrect && (
+                    <p>
+                      Correct answer: {answer.options[answer.correctAnswer]}
+                    </p>
+                  )}
+
+                  <small>
+                    {answer.isCorrect ? "Correct" : "Incorrect"} —{" "}
+                    {answer.explanation}
+                  </small>
+                </article>
+              ))}
+            </div>
+
+            <button
+              className="start-assessment-btn"
+              onClick={() => {
+                setAnswers({});
+                setResult(null);
+                setError("");
+              }}
+            >
+              Retake assessment
+            </button>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
+  // Assessment questions
+  const answeredCount = Object.keys(answers).length;
+  const totalQuestions = assessment.questions.length;
+  const progress = totalQuestions
+    ? Math.round((answeredCount / totalQuestions) * 100)
+    : 0;
+
   return (
-    <div className="assessment-page">
-
-      {/* Section 1: Page Header */}
-      <div className="assessment-header">
+    <main className="assessment-page">
+      <header className="assessment-header">
         <div>
-          <h1>Frontend Developer Assessment</h1>
-          <p>
-            Test your knowledge and evaluate your frontend
-            development skills.
-          </p>
+          <h1>{assessment.title}</h1>
+          <p>{assessment.description}</p>
         </div>
-      </div>
-      
-      {/* Section 2: Assessment Overview */}
-<div className="assessment-overview">
+      </header>
 
-  <div className="overview-content">
-    <h2>Frontend Developer Assessment</h2>
+      <section className="assessment-overview">
+        <div className="overview-content">
+          <h2>Check your frontend knowledge</h2>
+          <p>
+            Answer the questions below. Your score and answer explanations
+            will appear after submission.
+          </p>
 
-    <p>
-      Evaluate your knowledge of frontend development
-      and discover areas where you can improve.
-    </p>
+          <div className="assessment-info">
+            <span>📝 {totalQuestions} Questions</span>
+            <span>📊 Multiple Choice</span>
+          </div>
+        </div>
 
-    <div className="assessment-info">
-      <span>📝 20 Questions</span>
-      <span>⏱ 45 Minutes</span>
-      <span>📊 Multiple Choice</span>
-    </div>
+        <div className="overview-icon" aria-hidden="true">
+          📋
+        </div>
+      </section>
 
-    <button className="start-assessment-btn">
-      Start Assessment 
-    </button>
-  </div>
+      {error && (
+        <p className="assessment-error" role="alert">{error}</p>
+      )}
 
-  <div className="overview-icon">
-    <span>📋</span>
-  </div>
+      <section className="question-section">
+        <div className="question-top">
+          <span>{answeredCount} of {totalQuestions} answered</span>
+          <span>{progress}% complete</span>
+        </div>
 
+        <div
+          className="progress-bar"
+          role="progressbar"
+          aria-valuenow={progress}
+          aria-valuemin="0"
+          aria-valuemax="100"
+        >
+          <div
+            className="progress-fill"
+            style={{ width: `${progress}%` }}
+          />
+        </div>
 
-  {/* Section 3: Assessment Instructions */}
+        {assessment.questions.map((question, index) => (
+          <article
+            className="question-card assessment-question"
+            key={question.id}
+          >
+            <h3>{index + 1}. {question.question}</h3>
 
-<div className="assessment-instructions">
+            <div className="answer-options">
+              {question.options.map((option, optionIndex) => (
+                <button
+                  type="button"
+                  key={optionIndex}
+                  className={`answer-option ${
+                    answers[question.id] === optionIndex ? "selected" : ""
+                  }`}
+                  aria-pressed={answers[question.id] === optionIndex}
+                  onClick={() =>
+                    chooseAnswer(question.id, optionIndex)
+                  }
+                >
+                  <span>{String.fromCharCode(65 + optionIndex)}</span>
+                  {option}
+                </button>
+              ))}
+            </div>
+          </article>
+        ))}
 
-  <h2>Before You Begin</h2>
+        <button
+          className="start-assessment-btn assessment-submit"
+          onClick={handleSubmit}
+          disabled={
+            submitting ||
+            answeredCount !== totalQuestions ||
+            totalQuestions === 0
+          }
+        >
+          {submitting ? "Submitting…" : "Submit assessment"}
+        </button>
 
-  <p className="instructions-description">
-    Please read the following instructions before
-    starting your assessment.
-  </p>
-
-  <div className="instructions-list">
-
-    <div className="instruction-item">
-      <span className="instruction-number">01</span>
-      <div>
-        <h4>Answer All Questions</h4>
-        <p>
-          Complete all 20 questions to receive your
-          assessment results.
-        </p>
-      </div>
-    </div>
-
-    <div className="instruction-item">
-      <span className="instruction-number">02</span>
-      <div>
-        <h4>Manage Your Time</h4>
-        <p>
-          You have 45 minutes to complete the assessment.
-        </p>
-      </div>
-    </div>
-
-    <div className="instruction-item">
-      <span className="instruction-number">03</span>
-      <div>
-        <h4>Choose One Answer</h4>
-        <p>
-          Each question has multiple choices. Select
-          the answer you believe is correct.
-        </p>
-      </div>
-    </div>
-
-    <div className="instruction-item">
-      <span className="instruction-number">04</span>
-      <div>
-        <h4>Review Before Submitting</h4>
-        <p>
-          Review your answers before submitting your
-          assessment.
-        </p>
-      </div>
-    </div>
-  </div>
-</div>
-</div>
-       <div className="question-section">
-
-  <div className="question-top"></div>
-  <span>
-    Question {currentQuestion + 1 } of {questions.length}
-  </span>
-  <span>
-    {Math.round((currentQuestion + 1) / questions.length * 100)}% Complete
-  </span>
-  <div className="progress-bar">
-  <div
-    className="progress-fill"
-    style={{
-      width: `${((currentQuestion + 1) / questions.length) * 100}%`
-    }}
-  >
-  </div>
-</div>
-<div className="answer-options">
-
-  {questions[currentQuestion].options.map((option, index) => (
-    <button
-      key={index}
-      className={`answer-option ${
-        answers[currentQuestion] === option ? "selected" : ""
-      }`}
-      onClick={() =>
-        setAnswers({
-          ...answers,
-          [currentQuestion]: option
-        })
-      }
-    >
-      <span>{String.fromCharCode(65 + index)}</span>
-      {option}
-    </button>
-  ))}
-
-</div>
-</div>
-
-<div className="results-section">
-
-  <div className="results-card">
-
-    <div className="results-icon">
-      ✓
-    </div>
-
-    <h2>Assessment Completed!</h2>
-
-    <p className="results-message">
-      Great job! You have completed the Frontend Developer Assessment.
-    </p>
-
-    <div className="score-container">
-
-      <div className="score-circle">
-        <span>75%</span>
-      </div>
-
-      <div className="score-info">
-        <h3>Your Score</h3>
-        <p>15 out of 20 questions correct</p>
-      </div>
-
-    </div>
-
-    <div className="performance-message">
-      <h3>Good Performance!</h3>
-
-      <p>
-        You have a solid foundation in frontend development.
-        Focus on improving your weaker areas to become more confident.
-      </p>
-    </div>
-
-    <div className="result-actions">
-      <button className="review-button">
-        Review Answers
-      </button>
-
-      <button className="roadmap-button">
-        View Learning Roadmap →
-      </button>
-    </div>
-
-  </div>
-
-</div>
-
-</div>
+        {answeredCount !== totalQuestions && (
+          <p className="assessment-hint">
+            Answer all questions to enable submission.
+          </p>
+        )}
+      </section>
+    </main>
   );
 }
 

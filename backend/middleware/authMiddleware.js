@@ -1,7 +1,8 @@
 const jwt = require("jsonwebtoken");
+const { ObjectId } = require("mongodb");
 const config = require("../config/env");
 const AppError = require("../utils/AppError");
-const { User } = require("../models/userModel");
+const { usersCollection } = require("../models/userModel");
 
 const OBJECT_ID_REGEX = /^[a-f\d]{24}$/i;
 
@@ -33,14 +34,17 @@ const protect = async (req, res, next) => {
   }
 
   // 4. Make sure the account still exists (it may have been deleted)
-  const user = await User.findById(decoded.id).select("_id name email");
+  const user = await usersCollection().findOne(
+    { _id: new ObjectId(decoded.id) },
+    { projection: { _id: 1 } },
+  );
 
   if (!user) {
     throw new AppError("Not authorized. User no longer exists.", 401);
   }
 
-  // 5. Attach the user to the request and continue to the controller
-  req.user = user;
+  // 5. Attach the user ID to the request and continue to the controller
+  req.user = { id: decoded.id };
   next();
 };
 

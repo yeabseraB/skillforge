@@ -2,6 +2,7 @@ import {
   BrowserRouter,
   Routes,
   Route,
+  Navigate,
   useLocation
 } from "react-router-dom";
 
@@ -15,6 +16,10 @@ import Register from "./pages/Register";
 import Navbar from "./components/Navbar";
 import Login from "./pages/Login";
 
+// Only lets logged-in users (those with a saved token) see the page.
+const ProtectedRoute = ({ children }) =>
+  localStorage.getItem("token") ? children : <Navigate to="/login" replace />;
+
 const AppLayout = () => {
   const location = useLocation();
 
@@ -26,14 +31,20 @@ const AppLayout = () => {
       {!isRegisterPage && !isLoginPage && <Navbar />}
 
       <Routes>
-        <Route path="/register" element={<Register />} />\n        <Route path="/login" element={<Login />} />
+       <Route path="/assessment" element={<Assessment />} />
+<Route path="/assessment/:skillId" element={<Assessment />} />
 
-        <Route path="/dashboard" element={<Dashboard />} />
-        <Route path="/skills" element={<Skills />} />
-        <Route path="/assessment" element={<Assessment />} />
-        <Route path="/projects" element={<Projects />} />
-        <Route path="/profile" element={<Profile />} />
-        <Route path="/skillDetails" element={<SkillDetails />} />
+        <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+        <Route path="/register" element={<Register />} />
+        <Route path="/login" element={<Login />} />
+
+        <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+        <Route path="/skills" element={<ProtectedRoute><Skills /></ProtectedRoute>} />
+        <Route path="/assessment" element={<ProtectedRoute><Assessment /></ProtectedRoute>} />
+        <Route path="/projects" element={<ProtectedRoute><Projects /></ProtectedRoute>} />
+        <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
+        <Route path="/skills/:id" element={<ProtectedRoute><SkillDetails /></ProtectedRoute>} />
+        <Route path="/skillDetails" element={<Navigate to="/skills" replace />} />
       </Routes>
     </>
   );

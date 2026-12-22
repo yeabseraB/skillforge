@@ -1,29 +1,55 @@
-
-const API_URL = "http://localhost:5000/api";
+// Use the same host the page is served from, so localhost vs 127.0.0.1 never mismatch.
+// Override with VITE_API_URL in a .env file at the project root if needed.
+const API_URL =
+    import.meta.env.VITE_API_URL ||
+    `http://${window.location.hostname}:5000/api`;
 
 // Reusable function for API requests
 async function apiRequest(endpoint, options = {}) {
     const token = localStorage.getItem("token");
 
-    const response = await fetch(`${API_URL}${endpoint}`, {
-        ...options,
-        headers: {
-            ...(options.body ? { "Content-Type": "application/json" } : {}),
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-            ...options.headers
+    try {
+        const response = await fetch(`${API_URL}${endpoint}`, {
+            ...options,
+            headers: {
+                "Content-Type": "application/json",
+                ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                ...options.headers
+            }
+        });
+
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok) {
+            // Expired/missing token on a protected call: clear it and go to login.
+            // (Login/register 401s are just "wrong password" and stay on the form.)
+            if (response.status === 401 && !endpoint.startsWith("/auth/")) {
+                localStorage.removeItem("token");
+                localStorage.removeItem("user");
+                if (window.location.pathname !== "/login") {
+                    window.location.assign("/login");
+                }
+            }
+            throw new Error(data.message || `Request failed: ${response.status}`);
         }
-    });
 
-    const data = await response.json().catch(() => ({}));
+        return data;
 
-    if (!response.ok) {
-        throw new Error(data.message || "Something went wrong");
+    } catch (error) {
+        console.error(`API error at ${endpoint}:`, error);
+        // fetch() throws a TypeError only when the request never completed
+        // (server down, wrong URL/port, or blocked by CORS).
+        if (error instanceof TypeError) {
+            throw new Error(
+                `Cannot reach the SkillForge API at ${API_URL}. ` +
+                `Check that the backend is running and CORS allows your frontend origin.`
+            );
+        }
+        throw error;
     }
-
-    return data;
 }
 
-// REGISTER
+// AUTH
 export async function registerUser(userData) {
     return apiRequest("/auth/register", {
         method: "POST",
@@ -31,82 +57,78 @@ export async function registerUser(userData) {
     });
 }
 
-// LOGIN
 export async function loginUser(userData) {
-    return apiRequest("/auth/login", {
+    const data = await apiRequest("/auth/login", {
         method: "POST",
         body: JSON.stringify(userData)
     });
+
+    if (data.token) {
+        localStorage.setItem("token", data.token);
+    }
+
+    return data;
 }
 
-// GET ALL SKILLS
-export async function fetchSkills() {
-    return apiRequest("/skills");
-}
+// SKILLS
+export const fetchSkills = () => apiRequest("/skills");
 
-// ADD SKILL
-export async function createSkill(skillData) {
-    return apiRequest("/skills", {
+export const createSkill = (skillData) =>
+    apiRequest("/skills", {
         method: "POST",
         body: JSON.stringify(skillData)
     });
-}
 
-// GET ONE SKILL
-export async function fetchSkillById(id) {
-    return apiRequest(`/skills/${id}`);
-}
+export const fetchSkillById = (id) => apiRequest(`/skills/${id}`);
 
-// UPDATE SKILL
-export async function updateSkill(id, skillData) {
-    return apiRequest(`/skills/${id}`, {
+export const updateSkill = (id, skillData) =>
+    apiRequest(`/skills/${id}`, {
         method: "PUT",
         body: JSON.stringify(skillData)
     });
-}
 
-// DELETE SKILL
-export async function deleteSkill(id) {
-    return apiRequest(`/skills/${id}`, {
-        method: "DELETE"
-    });
-}
+export const deleteSkill = (id) =>
+    apiRequest(`/skills/${id}`, { method: "DELETE" });
 
 // PROJECTS
-export async function fetchProjects() {
-    return apiRequest("/projects");
-}
+export const fetchProjects = () => apiRequest("/projects");
 
-export async function fetchProjectById(id) {
-    return apiRequest(`/projects/${id}`);
-}
+export const fetchProjectById = (id) => apiRequest(`/projects/${id}`);
 
-export async function createProject(projectData) {
-    return apiRequest("/projects", {
+export const createProject = (projectData) =>
+    apiRequest("/projects", {
         method: "POST",
         body: JSON.stringify(projectData)
     });
-}
 
-export async function updateProject(id, projectData) {
-    return apiRequest(`/projects/${id}`, {
+export const updateProject = (id, projectData) =>
+    apiRequest(`/projects/${id}`, {
         method: "PUT",
         body: JSON.stringify(projectData)
     });
-}
 
-export async function deleteProject(id) {
-    return apiRequest(`/projects/${id}`, { method: "DELETE" });
-}
+export const deleteProject = (id) =>
+    apiRequest(`/projects/${id}`, { method: "DELETE" });
 
 // PROFILE
-export async function fetchProfile() {
-    return apiRequest("/profile");
-}
+export const fetchProfile = () => apiRequest("/profile");
 
-export async function updateProfile(profileData) {
-    return apiRequest("/profile", {
+export const updateProfile = (profileData) =>
+    apiRequest("/profile", {
         method: "PUT",
         body: JSON.stringify(profileData)
     });
-}
+
+// DASHBOARD
+export const fetchDashboard = () => apiRequest("/dashboard");
+
+
+// ASSESSMENT
+export const fetchAssessment = (skillId) =>
+    apiRequest(`/assessment/${skillId}`);
+
+export const submitAssessment = (skillId, answers) =>
+    apiRequest(`/assessment/${skillId}/submit`, {
+        method: "POST",
+        body: JSON.stringify({ answers })
+    });

@@ -1,4 +1,3 @@
-
 .skill-details-page {
   min-height: 100vh;
   background-color: var(--background);
@@ -306,5 +305,169 @@
 
   .roadmap-status {
     margin-left: 52px;
+  }
+}
+
+/* ---------- Added with the dynamic version of this page ---------- */
+
+/* The app-wide reset centers text; this page is left-aligned. */
+.skill-details-page,
+.skill-details-page * {
+  text-align: left;
+}
+
+.skill-details-page .skill-score,
+.skill-details-page .skill-score * {
+  text-align: right;
+}
+
+.details-status {
+  padding: var(--space-xl) 0;
+  color: var(--text-secondary);
+}
+
+.details-status.error {
+  color: #b91c1c;
+}
+
+/* Update form */
+.details-edit {
+  display: grid;
+  gap: var(--space-md);
+}
+
+.details-field {
+  display: grid;
+  gap: 6px;
+}
+
+.details-field label,
+.details-field-row {
+  color: var(--text-primary);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.details-field-row {
+  display: flex;
+  justify-content: space-between;
+}
+
+.details-field-row output {
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.details-field select {
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  background-color: var(--surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  font-size: 0.95rem;
+}
+
+.details-field input[type="range"] {
+  width: 100%;
+  accent-color: var(--primary);
+}
+
+.details-field select:focus-visible {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(109, 40, 217, 0.15);
+}
+
+.details-save {
+  height: 44px;
+  background-color: var(--primary);
+  color: #fff;
+  border-radius: var(--radius-md);
+  font-size: 0.95rem;
+  font-weight: 600;
+  transition: background-color 0.2s ease;
+}
+
+.details-save:hover:not(:disabled) {
+  background-color: var(--primary-dark);
+}
+
+.details-save:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.details-save:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.details-feedback {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 0.875rem;
+}
+
+.details-feedback.error {
+  background-color: #fef2f2;
+  color: #b91c1c;
+}
+
+.details-feedback.success {
+  background-color: #dcfce7;
+  color: #166534;
+}
+
+/* About list */
+.details-facts {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.details-facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-md);
+  padding-bottom: var(--space-sm);
+  border-bottom: 1px solid var(--border);
+}
+
+.details-facts div:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.details-facts dt {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+}
+
+.details-facts dd {
+  color: var(--text-primary);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-align: right;
+}
+
+
+.details-progress-fill {
+  transition: width 0.4s ease;
+}
+
+.roadmap-status.done {
+  background-color: #dcfce7;
+  color: #166534;
+}
+
+.roadmap-item:has(.roadmap-status.done) .roadmap-number {
+  background-color: #dcfce7;
+  color: #166534;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skill-details-page * {
+    transition: none !important;
   }
 }
